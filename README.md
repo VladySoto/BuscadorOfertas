@@ -1,85 +1,85 @@
-# 🚗 Buscador de Ofertas — Facebook Marketplace (La Paz / El Alto)
+# 🚗 Buscador de Ofertas — extensión de Chrome
 
-Busca autos en Facebook Marketplace sin parar, **aprende cuánto vale cada auto**
-y **aprende qué te gusta a partir de tus votos**. Te avisa por Telegram y tiene
-un panel web para revisar las ofertas.
+Extensión de Chrome que busca autos en **Facebook Marketplace (La Paz / El Alto)**
+cada cierto tiempo, **aprende cuánto vale cada auto** y **aprende qué te gusta con
+tus votos 👍 / 👎**. Avisa con notificaciones en la computadora y, si quieres, por
+Telegram.
+
+Funciona con tu sesión normal de Facebook y tu propia conexión, como si estuvieras
+navegando tú. No hay que instalar Python ni usar la terminal.
+
+## Instalación (5 minutos)
+
+1. Descarga el proyecto: en GitHub, **Code → Download ZIP**, y descomprímelo.
+2. En Chrome abre `chrome://extensions`.
+3. Activa **Modo de desarrollador** (arriba a la derecha).
+4. Presiona **Cargar descomprimida** y elige la carpeta **`extension`**.
+5. Se abre la página de **Ajustes**. Revisa la ciudad (ver abajo) y guarda.
+6. Asegúrate de tener la sesión de Facebook abierta en Chrome.
+7. Fija el ícono 🔍 en la barra de Chrome y presiona **Buscar ahora**.
+
+> También funciona en Edge, Brave y Opera (todos usan el mismo motor que Chrome).
+
+## Cómo se usa
+
+- **Busca sola** cada 20 a 40 minutos mientras Chrome esté abierto. Abre Marketplace
+  en una ventana minimizada, lee los anuncios y la cierra.
+- **Ícono de la extensión**: cuántas ofertas nuevas hay, buscar ahora, pausar.
+- **Panel** (botón «Ver ofertas»):
+  - *Ofertas*: ordenadas por puntaje.
+  - *Sin votar*: aquí enseñas al sistema con 👍 / 👎.
+  - *Qué aprendió*: tus gustos, las búsquedas que mejor funcionan y los precios de
+    referencia por modelo.
+- **Notificaciones** con botones 👍 / 👎. Al hacer clic se abre el anuncio.
 
 ## Cómo aprende
 
 | Qué aprende | Cómo |
 |---|---|
-| **Precio justo** | Con cada anuncio que ve arma una referencia por *marca + modelo + año*. Si hay pocos datos, usa una regresión por año del modelo (aprende la depreciación) y, si no, la de la marca. Descarta precios atípicos o falsos. |
-| **Tus gustos** | Cada 👍 / 👎 (en Telegram o en el panel) reentrena un modelo con marca, modelo, año, rango de precio, kilometraje, zona, palabras del título y descuento. Con pocos votos manda el descuento; mientras más votas, más pesan tus preferencias. |
-| **Qué búsquedas sirven** | Cada búsqueda lleva cuenta de cuántas ofertas buenas y 👍 trajo. Las mejores se ejecutan más seguido, y las demás se siguen probando de vez en cuando (muestreo de Thompson). |
+| **Precio justo** | Compara cada auto con los anuncios de la misma *marca + modelo + año*. Si hay pocos, estima con la depreciación del modelo por año y, si no, la de la marca. Descarta precios falsos o atípicos. |
+| **Tus gustos** | Cada voto reentrena un modelo con marca, modelo, año, rango de precio, km, zona, palabras del título y descuento. Después de 8 votos empieza a usar tus gustos; mientras más votas, más pesan frente al precio. |
+| **Qué búsquedas sirven** | Cada búsqueda lleva cuenta de las ofertas buenas y 👍 que trajo. Las mejores se ejecutan más seguido y las demás se siguen probando de vez en cuando. |
 
-También detecta **rebajas de precio** en anuncios que ya vio y te vuelve a avisar.
-
-## Instalación (en tu computadora)
-
-Requiere Python 3.10 o superior.
-
-```bash
-git clone https://github.com/VladySoto/BuscadorOfertas.git
-cd BuscadorOfertas
-python -m venv .venv
-# Windows: .venv\Scripts\activate    Linux/Mac: source .venv/bin/activate
-pip install -r requirements.txt
-python -m playwright install chromium
-cp config.example.yaml config.yaml     # en Windows: copy config.example.yaml config.yaml
-```
-
-## Uso
-
-```bash
-python -m buscador login          # 1. abre un navegador: inicia sesión en Facebook y presiona Enter
-python -m buscador test-telegram  # 2. (opcional) verifica el bot de Telegram
-python -m buscador run            # 3. busca sin parar + panel en http://127.0.0.1:8000
-```
-
-Otros comandos:
-
-- `python -m buscador once` — un solo ciclo de búsqueda.
-- `python -m buscador web` — solo el panel web.
-- `python -m buscador rescore` — recalcula precios y puntajes.
-
-### Primeros días
-
-1. Déjalo correr: el precio justo necesita al menos 5 anuncios parecidos por modelo.
-2. Vota 👍 / 👎 en Telegram o en el panel (vista **Sin votar**). Después de 8 votos
-   empieza a usar tus preferencias.
-3. Revisa **Qué aprendió** en el panel para ver tus gustos, las mejores búsquedas
-   y los precios de referencia por modelo.
+También detecta **rebajas de precio** y no avisa de precios **sospechosamente bajos**
+(más de 60% bajo el precio justo, casi siempre son falsos).
 
 ## Configurar la ciudad
 
-En `config.yaml`, `location.city_slugs` es lo que aparece en la URL de Marketplace
-después de `/marketplace/` cuando eliges La Paz como ubicación (puede ser `lapaz`
-o un número). Con `radius_km: 40` se cubren La Paz y El Alto, y `accept` filtra
-los anuncios de otras ciudades.
+En Ajustes, «Ciudad en la URL de Marketplace» es lo que aparece después de
+`/marketplace/` en la dirección cuando eliges La Paz como ubicación en Marketplace
+(puede ser `lapaz` o un número). Con un radio de 40 km se cubren La Paz y El Alto,
+y «Solo zonas que contengan» descarta anuncios de otras ciudades.
+
+## Telegram (opcional)
+
+1. En Telegram habla con **@BotFather** → `/newbot` → copia el token.
+2. Escríbele cualquier mensaje a tu bot.
+3. En Ajustes pega el token, presiona **Detectar mi chat** y luego **Enviar prueba**.
+
+Los botones 👍 / 👎 de Telegram también enseñan al sistema (mientras Chrome esté abierto).
 
 ## Avisos importantes
 
-- **Facebook no tiene una API pública para Marketplace.** Este programa lee la página con
-  tu sesión, como lo harías tú. Facebook prohíbe el acceso automatizado en sus términos,
-  así que úsalo para uso personal y con moderación (las pausas aleatorias ya vienen
-  configuradas). Si haces búsquedas muy seguidas, Facebook puede pedir verificación o
-  bloquear la cuenta temporalmente.
-- Si Facebook cambia el diseño de la página, puede que haya que ajustar `buscador/parser.py`.
-- Los "precios sospechosos" (más de 60% por debajo del precio justo) no se avisan:
-  suelen ser anuncios con precio falso para atraer clics.
-- Tus datos quedan en `data/` (base SQLite y sesión del navegador). No los subas a GitHub.
+- Solo busca **mientras Chrome está abierto** en tu computadora.
+- Facebook no permite el acceso automatizado en sus términos. La extensión usa
+  pausas al azar y pocas búsquedas por ciclo; no bajes de 15 minutos entre ciclos.
+- Si Facebook cambia el diseño de la página, quizá haya que ajustar
+  `extension/src/parser.js`.
+- Todo se guarda **solo en tu navegador** (nada se envía a otro servidor, salvo los
+  avisos a tu propio bot de Telegram).
 
-## Estructura
+## Para desarrolladores
 
 ```
-buscador/
-  scraper.py   navegador automatizado (Playwright) y URLs de búsqueda
-  parser.py    precio (Bs / $us), marca, modelo, año, km y zona
-  pricing.py   modelo de precio justo
-  learner.py   aprendizaje de tus votos
-  engine.py    ciclo: elegir búsquedas → leer → valorar → avisar
-  notifier.py  Telegram con botones 👍 / 👎
-  web.py       panel web
-  db.py        SQLite
-tests/         pruebas (python -m pytest)
+extension/
+  manifest.json
+  src/background.js   service worker: programa ciclos, abre Marketplace, avisa
+  src/engine.js       lógica: búsquedas, ingesta, puntajes, votos (sin Chrome)
+  src/parser.js       precio (Bs / $us), marca, modelo, año, km y zona
+  src/pricing.js      modelo de precio justo
+  src/learner.js      aprendizaje de tus votos
+  src/telegram.js     avisos y votos por Telegram
+  pages/              panel, ajustes y popup
+tests/                pruebas: npm test  (Node 18+)
+python/               versión anterior en Python (scraper con Playwright + panel Flask)
 ```

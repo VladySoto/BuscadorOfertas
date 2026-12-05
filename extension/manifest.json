@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Buscador de Ofertas — Autos",
+  "version": "1.0.0",
+  "description": "Busca autos en Facebook Marketplace (La Paz / El Alto), aprende el precio justo y aprende de tus votos.",
+  "permissions": ["storage", "unlimitedStorage", "alarms", "tabs", "scripting", "notifications"],
+  "host_permissions": ["https://www.facebook.com/*", "https://api.telegram.org/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": {
+    "default_popup": "pages/popup.html",
+    "default_title": "Buscador de Ofertas",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "options_page": "pages/options.html",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

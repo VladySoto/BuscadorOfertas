@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buscador de Ofertas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🚗 Buscador de Ofertas</h1>
+    <nav class="tabs" id="tabs">
+      <button data-view="ofertas" class="on">Ofertas</button>
+      <button data-view="sin_votar">Sin votar</button>
+      <button data-view="recientes">Más recientes</button>
+      <button data-view="me_gustan">👍 Me gustan</button>
+      <button data-view="aprendio">Qué aprendió</button>
+    </nav>
+    <span class="spacer"></span>
+    <span class="status" id="status"></span>
+    <button class="primary" id="runNow">Buscar ahora</button>
+    <a class="btn" href="options.html">⚙️ Ajustes</a>
+  </header>
+  <main>
+    <div id="banner"></div>
+    <div id="content"></div>
+  </main>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

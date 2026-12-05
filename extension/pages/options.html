@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Ajustes · Buscador de Ofertas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>⚙️ Ajustes</h1>
+    <span class="spacer"></span>
+    <a class="btn" href="dashboard.html">← Volver al panel</a>
+  </header>
+  <form class="form" id="form">
+    <section>
+      <h2>📍 Zona</h2>
+      <label for="citySlugs">Ciudad en la URL de Marketplace</label>
+      <input type="text" id="citySlugs">
+      <p class="help">Abre <a href="https://www.facebook.com/marketplace/" target="_blank">Marketplace</a>, elige
+        La Paz como ubicación y copia lo que aparece después de <code>/marketplace/</code> en la dirección
+        (p. ej. <code>lapaz</code> o un número). Varias separadas por coma.</p>
+      <div class="row">
+        <div><label for="radiusKm">Radio (km)</label><input type="number" id="radiusKm" min="1"></div>
+        <div><label for="accept">Solo zonas que contengan</label><input type="text" id="accept">
+          <p class="help">Separadas por coma. Vacío = todas.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>🔎 Búsquedas</h2>
+      <p class="help">Escribe un texto (p. ej. «toyota») o deja el texto vacío para recorrer la categoría
+        Vehículos. El sistema aprende cuáles traen mejores ofertas y las repite más seguido.</p>
+      <div class="searches" id="searches"></div>
+      <button type="button" id="addSearch">+ Agregar búsqueda</button>
+      <div class="row">
+        <div><label for="searchesPerCycle">Búsquedas por ciclo</label><input type="number" id="searchesPerCycle" min="1"></div>
+        <div><label>Minutos entre ciclos (mín – máx)</label>
+          <div class="row"><input type="number" id="cycleMin" min="5"><input type="number" id="cycleMax" min="5"></div>
+          <p class="help">No bajes de 15 minutos: búsquedas muy seguidas pueden hacer que Facebook bloquee tu cuenta.</p></div>
+      </div>
+      <label class="check"><input type="checkbox" id="visibleWindow"> Mostrar la ventana mientras busca (si no, se abre minimizada)</label>
+      <label class="check"><input type="checkbox" id="paused"> Pausar búsquedas automáticas</label>
+    </section>
+
+    <section>
+      <h2>💰 Precios</h2>
+      <div class="row">
+        <div><label for="bobPerUsd">Bs por 1 USD</label><input type="number" id="bobPerUsd" step="0.01"></div>
+        <div><label for="minSamples">Comparables mínimos para precio justo</label><input type="number" id="minSamples" min="2"></div>
+        <div><label for="minPriceUsd">Precio mínimo (USD)</label><input type="number" id="minPriceUsd"></div>
+        <div><label for="maxPriceUsd">Precio máximo (USD)</label><input type="number" id="maxPriceUsd"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>🔔 Avisos</h2>
+      <div class="row">
+        <div><label for="minScore">Puntaje mínimo para avisar (0–100)</label><input type="number" id="minScore" min="0" max="100"></div>
+        <div><label for="minDiscount">O descuento mínimo vs precio justo (%)</label><input type="number" id="minDiscount" min="0" max="100"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="desktopNotifications"> Notificaciones en la computadora (con botones 👍 / 👎)</label>
+      <h2 style="margin-top:18px">Telegram (opcional)</h2>
+      <p class="help">1) En Telegram habla con <b>@BotFather</b> → <code>/newbot</code> → copia el token.
+        2) Escríbele cualquier cosa a tu bot. 3) Pega el token aquí y presiona «Detectar mi chat».</p>
+      <label for="telegramToken">Token del bot</label><input type="password" id="telegramToken" autocomplete="off">
+      <label for="telegramChatId">Chat ID</label><input type="text" id="telegramChatId">
+      <div style="margin-top:10px; display:flex; gap:8px; align-items:center">
+        <button type="button" id="detectChat">Detectar mi chat</button>
+        <button type="button" id="testTelegram">Enviar prueba</button>
+        <span class="muted" id="tgMsg"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>🧹 Datos</h2>
+      <button type="button" id="reset">Borrar todos los anuncios y lo aprendido</button>
+    </section>
+
+    <div class="actions">
+      <button class="primary" type="submit">Guardar</button>
+      <span class="muted" id="saved"></span>
+    </div>
+  </form>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
