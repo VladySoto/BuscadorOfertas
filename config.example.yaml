@@ -1,0 +1,63 @@
+# Copia este archivo como config.yaml y ajústalo.
+
+location:
+  # Segmento de ciudad en la URL de Marketplace. Ábrelo en el navegador, elige
+  # "La Paz" como ubicación y copia lo que va después de /marketplace/
+  # (p. ej. https://www.facebook.com/marketplace/lapaz/  ->  "lapaz";
+  #  a veces es un número, p. ej. "108199205872181").
+  city_slugs: ["lapaz"]
+  radius_km: 40            # cubre La Paz y El Alto
+  accept: ["la paz", "el alto"]   # solo se guardan anuncios de estas zonas
+
+currency:
+  bob_per_usd: 6.96        # tipo de cambio para comparar precios en Bs y $us
+
+min_price_usd: 1500        # descarta precios falsos tipo "Bs 1"
+max_price_usd: 150000
+
+# Búsquedas. El sistema aprende cuáles traen mejores ofertas (y las que más te
+# gustan) y las ejecuta más seguido. Puedes agregar todas las que quieras.
+searches:
+  - {name: "vehículos (categoría)", category: vehicles}
+  - {name: toyota, query: toyota}
+  - {name: suzuki, query: suzuki}
+  - {name: nissan, query: nissan}
+  - {name: vagoneta, query: vagoneta}
+  - {name: camioneta, query: camioneta}
+  - {name: "4x4", query: 4x4}
+  - {name: "auto barato", query: auto, max_price_usd: 8000}
+searches_per_cycle: 4
+cycle_minutes: [20, 40]    # espera aleatoria entre ciclos
+
+facebook:
+  profile_dir: data/fb_profile
+  headless: true           # false = ver el navegador mientras busca
+  scrolls: 6
+  delay_seconds: [6, 15]
+  # browser_path: "C:/Program Files/Google/Chrome/Application/chrome.exe"
+
+pricing:
+  min_samples: 5           # comparables mínimos para fijar un precio justo
+  lookback_days: 120
+  suspicious_discount: 0.6 # >60% más barato = probablemente precio falso
+
+learning:
+  min_votes: 8             # votos antes de usar tus preferencias
+  max_weight: 0.7
+
+alerts:
+  min_score: 0.45
+  min_discount: 0.12
+
+telegram:
+  # 1) Habla con @BotFather en Telegram -> /newbot -> copia el token.
+  # 2) Escríbele cualquier cosa a tu bot y abre
+  #    https://api.telegram.org/bot<TOKEN>/getUpdates para ver tu chat id.
+  # También puedes usar variables de entorno TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID.
+  bot_token: ""
+  chat_id: ""
+
+web:
+  enabled: true
+  host: 127.0.0.1
+  port: 8000
