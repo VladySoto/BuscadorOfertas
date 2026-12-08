@@ -62,7 +62,7 @@ td.num { font-variant-numeric: tabular-nums; }
 }
 .form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form .help { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
-.searches .s { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr auto; gap: 8px; margin-bottom: 6px; align-items: center; }
+.searches .s { display: grid; grid-template-columns: 1.1fr 1.3fr 0.9fr 0.8fr 0.8fr 42px; gap: 8px; margin-bottom: 6px; align-items: center; }
 .actions { display: flex; gap: 10px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
 .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 
@@ -74,3 +74,7 @@ body.popup { width: 320px; }
 .popup .stats div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
 .popup .stats b { display: block; font-size: 18px; }
 .popup .btns { display: flex; gap: 8px; } .popup .btns button { flex: 1; }
+
+.toolbar { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.searches .head { font-size: 12px; color: var(--muted); font-weight: 600; }

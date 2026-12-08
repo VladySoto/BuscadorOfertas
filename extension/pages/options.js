@@ -5,13 +5,27 @@ const $ = (id) => document.getElementById(id);
 const list = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 let cfg;
 
-function searchRow(s = {}) {
+// Los precios de cada búsqueda se escriben en Bs y se guardan en USD.
+const toBs = (usd) => (usd == null ? "" : Math.round(usd * cfg.bobPerUsd));
+
+function searchRow(s = { kind: "otro" }) {
+  const kind = h("select", { "data-k": "kind" },
+    h("option", { value: "otro" }, "Otro producto"), h("option", { value: "auto" }, "Auto"));
+  kind.value = s.kind || "auto";
   const row = h("div", { class: "s" },
-    h("input", { type: "text", placeholder: "Nombre", value: s.name || "", "data-k": "name" }),
-    h("input", { type: "text", placeholder: "Texto a buscar (vacío = categoría)", value: s.query || "", "data-k": "query" }),
-    h("input", { type: "number", placeholder: "Precio máx. USD", value: s.maxPriceUsd ?? "", "data-k": "maxPriceUsd" }),
+    h("input", { type: "text", placeholder: "Nombre (opcional)", value: s.name || "", "data-k": "name" }),
+    h("input", { type: "text", placeholder: "Qué buscar, p. ej. iphone 13", value: s.query || "", "data-k": "query" }),
+    kind,
+    h("input", { type: "number", min: "0", placeholder: "Bs mín.", value: toBs(s.minPriceUsd), "data-k": "min" }),
+    h("input", { type: "number", min: "0", placeholder: "Bs máx.", value: toBs(s.maxPriceUsd), "data-k": "max" }),
     h("button", { type: "button", title: "Quitar", onclick: () => row.remove() }, "✕"));
   return row;
+}
+
+function searchHeader() {
+  return h("div", { class: "s head" },
+    h("span", {}, "Nombre"), h("span", {}, "Qué buscar"), h("span", {}, "Tipo"),
+    h("span", {}, "Precio mín. (Bs)"), h("span", {}, "Precio máx. (Bs)"), h("span", {}));
 }
 
 async function load() {
@@ -19,7 +33,7 @@ async function load() {
   $("citySlugs").value = cfg.citySlugs.join(", ");
   $("radiusKm").value = cfg.radiusKm;
   $("accept").value = cfg.accept.join(", ");
-  $("searches").replaceChildren(...cfg.searches.map(searchRow));
+  $("searches").replaceChildren(searchHeader(), ...cfg.searches.map(searchRow));
   $("searchesPerCycle").value = cfg.searchesPerCycle;
   $("cycleMin").value = cfg.cycleMinutes[0];
   $("cycleMax").value = cfg.cycleMinutes[1];
@@ -38,14 +52,22 @@ async function load() {
 
 function read() {
   const num = (id, def) => (Number.isFinite(parseFloat($(id).value)) ? parseFloat($(id).value) : def);
-  const searches = [...document.querySelectorAll("#searches .s")].map((row) => {
+  const bob = num("bobPerUsd", 6.96);
+  const used = new Set();
+  const searches = [...document.querySelectorAll("#searches .s:not(.head)")].map((row) => {
     const get = (k) => row.querySelector(`[data-k=${k}]`).value.trim();
     const query = get("query");
-    const s = { name: get("name") || query || "vehículos (categoría)" };
+    const kind = get("kind");
+    if (!query && kind !== "auto") return null; // un producto necesita texto a buscar
+    let name = get("name") || query || "vehículos (categoría)";
+    while (used.has(name)) name += " ·";
+    used.add(name);
+    const s = { name, kind };
     if (query) s.query = query; else s.category = "vehicles";
-    if (get("maxPriceUsd")) s.maxPriceUsd = Number(get("maxPriceUsd"));
+    if (get("min")) s.minPriceUsd = Number(get("min")) / bob;
+    if (get("max")) s.maxPriceUsd = Number(get("max")) / bob;
     return s;
-  });
+  }).filter(Boolean);
   const lo = Math.max(5, num("cycleMin", 20)), hi = Math.max(lo, num("cycleMax", 40));
   return {
     ...cfg,
@@ -81,7 +103,11 @@ $("form").addEventListener("submit", async (e) => {
   $("saved").textContent = "✅ Guardado";
   setTimeout(() => ($("saved").textContent = ""), 2500);
 });
-$("addSearch").addEventListener("click", () => $("searches").append(searchRow()));
+$("addSearch").addEventListener("click", () => {
+  const row = searchRow();
+  $("searches").append(row);
+  row.querySelector("[data-k=query]").focus();
+});
 
 $("detectChat").addEventListener("click", async () => {
   const token = $("telegramToken").value.trim();

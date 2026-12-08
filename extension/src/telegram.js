@@ -2,21 +2,24 @@
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const money = (v) => (v ? "$" + Math.round(v).toLocaleString("en-US") : "?");
+// Muestra un monto (guardado en USD) en la moneda del anuncio.
+const local = (usd, r, bob) =>
+  r.currency === "BOB" && usd ? "Bs" + Math.round(usd * bob).toLocaleString("en-US") : money(usd);
 
-export function formatListing(r) {
+export function formatListing(r, bob = 6.96) {
   const lines = [`<b>${esc(r.title || "Sin título")}</b>`];
   let price = esc(r.priceRaw);
   if (r.currency === "BOB") price += ` (≈ ${money(r.priceUsd)} USD)`;
-  if (r.prevPriceUsd && r.priceUsd < r.prevPriceUsd) price += ` ⬇️ antes ${money(r.prevPriceUsd)}`;
+  if (r.prevPriceUsd && r.priceUsd < r.prevPriceUsd) price += ` ⬇️ antes ${local(r.prevPriceUsd, r, bob)}`;
   lines.push(`💰 ${price}`);
   if (r.fairPrice) {
     const d = Math.round((r.discount || 0) * 100);
-    lines.push(`📊 Precio justo ≈ ${money(r.fairPrice)} (${r.fairLevel}, ${r.fairN} comparables) → ` +
+    lines.push(`📊 Precio justo ≈ ${local(r.fairPrice, r, bob)} (${r.fairLevel}, ${r.fairN} comparables) → ` +
       `<b>${d >= 0 ? "+" : ""}${d}%</b> ${d >= 0 ? "más barato" : "más caro"}`);
   }
   const det = [r.year, r.mileageKm ? `${r.mileageKm.toLocaleString("en-US")} km` : null, esc(r.location)]
     .filter(Boolean);
-  if (det.length) lines.push("🚗 " + det.join(" · "));
+  if (det.length) lines.push("📍 " + det.join(" · "));
   if (r.interest != null) lines.push(`🧠 Te gustaría: ${Math.round(r.interest * 100)}%`);
   lines.push(`⭐ Puntaje: ${Math.round((r.score || 0) * 100)}/100`);
   lines.push(r.url);
@@ -49,8 +52,8 @@ export class Telegram {
     return data.result;
   }
 
-  async sendListing(r) {
-    const text = formatListing(r);
+  async sendListing(r, bob) {
+    const text = formatListing(r, bob);
     const reply_markup = keyboard(r.id, r.vote);
     if (r.image && text.length <= 1000) {
       try {

@@ -201,3 +201,67 @@ test("ciclo completo: ingesta, precio, avisos, rebajas y votos", () => {
 
   assert.match(formatListing(copy.listings["9001"]), /Precio justo/);
 });
+
+// --- cualquier producto (no autos) ------------------------------------------
+import { keywords, SimilarityModel } from "../extension/src/similar.js";
+import { priceBounds } from "../extension/src/engine.js";
+
+test("palabras clave de un título", () => {
+  assert.deepEqual(keywords("Vendo iPhone 13 128 GB como nuevo"), ["iphone", "13", "128gb", "nuevo"]);
+  assert.deepEqual(keywords("PS5 + 2 controles"), ["ps5", "2", "controles"]);
+});
+
+test("precio justo por anuncios parecidos", () => {
+  const rand = rng(11);
+  const rows = [];
+  let id = 0;
+  const add = (title, base, n) => {
+    for (let i = 0; i < n; i++) rows.push({ id: String(id++), title, priceUsd: base * (0.9 + rand() * 0.2) });
+  };
+  add("iPhone 13 128GB", 500, 8);
+  add("iPhone 13 Pro 256GB", 750, 8);
+  add("iPhone 11 64GB", 280, 8);
+  add("Funda iPhone 13", 8, 6);
+  const m = new SimilarityModel({ minSamples: 5 }).fit(rows);
+  close(m.predict({ id: "x", title: "Iphone 13 128 gb impecable" }).fair, 500, 0.12);
+  close(m.predict({ id: "y", title: "iphone 13 pro 256gb" }).fair, 750, 0.12);
+  close(m.predict({ id: "z", title: "IPHONE 11 64GB usado" }).fair, 280, 0.15);
+  assert.equal(m.predict({ id: "w", title: "Refrigerador Samsung" }).fair, null);
+});
+
+test("búsqueda de producto: ingesta, límites en Bs, precio justo y avisos", () => {
+  const cfg = withDefaults({});
+  const search = { name: "iphone", kind: "otro", query: "iphone", minPriceUsd: 700 / 6.96 };
+  const b = priceBounds(search, cfg);
+  close(b.lo, 100.57, 1e-3);
+  assert.equal(b.hi, Infinity);
+  assert.equal(new URL(buildUrl(search, "lapaz", cfg)).searchParams.get("maxPrice"), null);
+  // Por defecto un producto no hereda el mínimo de autos.
+  assert.equal(priceBounds({ kind: "otro" }, cfg).lo, 1);
+
+  const state = emptyState();
+  const rand = rng(21);
+  const cards = [];
+  for (let i = 0; i < 12; i++) {
+    const bs = Math.round(3500 * (0.92 + rand() * 0.16));
+    cards.push({ href: `/marketplace/item/${500 + i}/`, text: `Bs${bs.toLocaleString("en-US")}\nIphone 13 128gb\nLa Paz, Bolivia` });
+  }
+  cards.push({ href: "/marketplace/item/600/", text: "Bs2.600\niPhone 13 128 GB\nEl Alto, Bolivia" });   // ganga
+  cards.push({ href: "/marketplace/item/601/", text: "Bs50\nFunda iphone 13\nLa Paz, Bolivia" });       // bajo el mínimo
+  cards.push({ href: "/marketplace/item/602/", text: "Bs3.000\nMemoria RAM 16GB\nLa Paz, Bolivia" });
+  const res = ingest(state, search, cards, cfg);
+  assert.equal(res.seen, 14);
+  assert.ok(!state.listings["601"]);
+  assert.equal(state.listings["602"].brand, null); // "RAM" no es la marca de autos aquí
+  assert.equal(state.listings["600"].kind, "otro");
+  rescore(state, cfg);
+  const deal = state.listings["600"];
+  assert.equal(deal.fairLevel, "similares");
+  assert.ok(deal.discount > 0.15, `descuento ${deal.discount}`);
+  assert.ok(pendingAlerts(state, cfg).some((r) => r.id === "600"));
+  assert.match(formatListing(deal, 6.96), /Precio justo ≈ Bs3,/);
+  // Autos y productos no se mezclan al calcular precios.
+  ingest(state, "toyota", [{ href: "/marketplace/item/9/", text: "$9,000\n2015 Toyota Corolla\nLa Paz, Bolivia" }], cfg);
+  rescore(state, cfg);
+  assert.equal(state.listings["9"].fairPrice, null);
+});

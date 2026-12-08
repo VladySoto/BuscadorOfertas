@@ -57,6 +57,9 @@ function renderStatus({ status, state, cfg }) {
 }
 
 function card(r, cfg) {
+  // Montos guardados en USD, mostrados en la moneda del anuncio.
+  const local = (usd) => (r.currency === "BOB" && usd
+    ? "Bs" + Math.round(usd * cfg.bobPerUsd).toLocaleString("en-US") : money(usd));
   const vote = (v) => async () => {
     await send({ type: "vote", id: r.id, vote: r.vote === v ? null : v });
   };
@@ -74,9 +77,9 @@ function card(r, cfg) {
         isNew ? [h("span", { class: "new" }, "NUEVA"), " "] : null, r.title || "Sin título"),
       h("div", { class: "price" }, r.priceRaw,
         r.currency === "BOB" ? h("span", { class: "muted" }, ` ≈ ${money(r.priceUsd)}`) : null,
-        dropped ? [" ", h("span", { class: "pill" }, `⬇️ antes ${money(r.prevPriceUsd)}`)] : null),
+        dropped ? [" ", h("span", { class: "pill" }, `⬇️ antes ${local(r.prevPriceUsd)}`)] : null),
       r.fairPrice
-        ? h("div", { class: "muted" }, `Justo ≈ ${money(r.fairPrice)} (${r.fairLevel}, ${r.fairN}) → `,
+        ? h("div", { class: "muted" }, `Justo ≈ ${local(r.fairPrice)} (${r.fairLevel}, ${r.fairN}) → `,
           h("b", { class: r.discount >= 0 ? "good" : "bad" }, pct(r.discount)))
         : h("div", { class: "muted" }, "Sin referencia de precio aún"),
       r.suspicious ? h("div", { class: "bad", style: "font-size:13px" }, "⚠️ Precio sospechosamente bajo") : null,
@@ -92,14 +95,29 @@ function card(r, cfg) {
     ));
 }
 
+let searchFilter = new URLSearchParams(location.search).get("busqueda") || "";
+
+function searchPicker(state) {
+  const names = [...new Set(Object.values(state.listings).map((r) => r.search).filter(Boolean))].sort();
+  if (names.length < 2) return null;
+  const sel = h("select", {
+    onchange: (e) => { searchFilter = e.target.value; window.scrollTo(0, 0); render(); },
+  }, h("option", { value: "" }, "Todas las búsquedas"), names.map((n) => h("option", { value: n }, n)));
+  sel.value = names.includes(searchFilter) ? searchFilter : "";
+  return h("div", { class: "toolbar" }, "Mostrar: ", sel);
+}
+
 function renderList(state, cfg) {
   const v = VIEWS[view];
-  const rows = Object.values(state.listings).filter(v.filter).sort(v.sort).slice(0, 150);
-  if (!rows.length) return h("div", { class: "empty" }, v.empty);
+  const rows = Object.values(state.listings)
+    .filter((r) => !searchFilter || r.search === searchFilter)
+    .filter(v.filter).sort(v.sort).slice(0, 150);
+  const picker = searchPicker(state);
+  if (!rows.length) return h("div", {}, picker, h("div", { class: "empty" }, v.empty));
   // Marcar como vistas las ofertas nuevas que se muestran.
   const unseen = rows.filter((r) => r.notified && !r.seenByUser).map((r) => r.id);
   if (unseen.length) setTimeout(() => send({ type: "markSeen", ids: unseen }), 4000);
-  return h("div", { class: "grid" }, rows.map((r) => card(r, cfg)));
+  return h("div", {}, picker, h("div", { class: "grid" }, rows.map((r) => card(r, cfg))));
 }
 
 function table(headers, rows) {
@@ -126,7 +144,7 @@ function renderLearned(state, cfg) {
 
   const groups = new Map();
   for (const r of Object.values(state.listings)) {
-    if (!r.brand || !r.model || r.suspicious || !r.priceUsd) continue;
+    if ((r.kind || "auto") !== "auto" || !r.brand || !r.model || r.suspicious || !r.priceUsd) continue;
     const k = `${r.brand}|${r.model}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(r);
@@ -141,6 +159,16 @@ function renderLearned(state, cfg) {
         money(median(prices)), money(Math.min(...prices)), money(Math.max(...prices))];
     });
 
+  const bySearch = new Map();
+  for (const r of Object.values(state.listings)) {
+    if (r.suspicious || !r.priceUsd || !r.search) continue;
+    if (!bySearch.has(r.search)) bySearch.set(r.search, []);
+    bySearch.get(r.search).push(r.priceUsd);
+  }
+  const searchPrices = [...bySearch.entries()].sort((a, b) => b[1].length - a[1].length)
+    .map(([name, prices]) => [name, prices.length, money(median(prices)),
+      money(Math.min(...prices)), money(Math.max(...prices))]);
+
   return h("div", {},
     needVotes,
     h("div", { class: "cols" },
@@ -151,9 +179,11 @@ function renderLearned(state, cfg) {
     h("h3", {}, "Búsquedas (las que dan mejores resultados se ejecutan más seguido)"),
     stats.length ? table(["Búsqueda", "Ejecuciones", "Vistos", "Nuevos", "Buenos / 👍", "👎", "Última"], stats)
       : h("p", { class: "muted" }, "Aún no se ejecutó ninguna búsqueda."),
-    h("h3", {}, "Precios de referencia por modelo (USD)"),
-    models.length ? table(["Marca", "Modelo", "Anuncios", "Años", "Mediana", "Mín", "Máx"], models)
-      : h("p", { class: "muted" }, "Aún no hay suficientes anuncios."));
+    h("h3", {}, "Precios por búsqueda (USD)"),
+    searchPrices.length ? table(["Búsqueda", "Anuncios", "Mediana", "Mín", "Máx"], searchPrices)
+      : h("p", { class: "muted" }, "Aún no hay anuncios."),
+    models.length ? [h("h3", {}, "Autos: precios por modelo (USD)"),
+      table(["Marca", "Modelo", "Anuncios", "Años", "Mediana", "Mín", "Máx"], models)] : null);
 }
 
 async function render() {

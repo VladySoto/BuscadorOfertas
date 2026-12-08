@@ -165,7 +165,7 @@ async function runCycle({ manual = false } = {}) {
           throw new Error("No has iniciado sesión en Facebook. Abre facebook.com e inicia sesión.");
         }
         await setStatus({ loggedIn: true });
-        const res = await withState((st, c) => ingest(st, search.name, cards, c));
+        const res = await withState((st, c) => ingest(st, search, cards, c));
         perSearch.push([search.name, res]);
         summary.found += res.seen;
         summary.changed += res.changed.length;
@@ -201,7 +201,7 @@ async function notify(alerts, cfg) {
   for (const r of alerts) {
     let ok = false;
     if (tg) {
-      try { await tg.sendListing(r); ok = true; } catch (e) { console.warn("Telegram:", e); }
+      try { await tg.sendListing(r, cfg.bobPerUsd); ok = true; } catch (e) { console.warn("Telegram:", e); }
     }
     if (cfg.desktopNotifications) {
       const d = r.discount != null ? `${Math.round(r.discount * 100)}% bajo el precio justo` : "";

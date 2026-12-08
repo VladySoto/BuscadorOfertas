@@ -1,7 +1,7 @@
 # 🚗 Buscador de Ofertas — extensión de Chrome
 
-Extensión de Chrome que busca autos en **Facebook Marketplace (La Paz / El Alto)**
-cada cierto tiempo, **aprende cuánto vale cada auto** y **aprende qué te gusta con
+Extensión de Chrome que busca **autos o cualquier producto** (celulares, laptops,
+consolas, muebles…) en **Facebook Marketplace (La Paz / El Alto)** cada cierto tiempo, **aprende cuánto vale cada auto** y **aprende qué te gusta con
 tus votos 👍 / 👎**. Avisa con notificaciones en la computadora y, si quieres, por
 Telegram.
 
@@ -36,12 +36,25 @@ navegando tú. No hay que instalar Python ni usar la terminal.
 
 | Qué aprende | Cómo |
 |---|---|
-| **Precio justo** | Compara cada auto con los anuncios de la misma *marca + modelo + año*. Si hay pocos, estima con la depreciación del modelo por año y, si no, la de la marca. Descarta precios falsos o atípicos. |
-| **Tus gustos** | Cada voto reentrena un modelo con marca, modelo, año, rango de precio, km, zona, palabras del título y descuento. Después de 8 votos empieza a usar tus gustos; mientras más votas, más pesan frente al precio. |
+| **Precio justo (autos)** | Compara cada auto con los anuncios de la misma *marca + modelo + año*. Si hay pocos, estima con la depreciación del modelo por año y, si no, la de la marca. |
+| **Precio justo (otros productos)** | Compara con los anuncios de **título parecido** (p. ej. «iPhone 13 128GB» con otros «iPhone 13 128GB», no con «iPhone 13 Pro»). Las palabras poco comunes, como el modelo o la capacidad, pesan más. En ambos casos descarta precios falsos o atípicos. |
+| **Tus gustos** | Cada voto reentrena un modelo con la búsqueda, marca, modelo, año, rango de precio, km, zona, palabras del título y descuento. Después de 8 votos empieza a usar tus gustos; mientras más votas, más pesan frente al precio. |
 | **Qué búsquedas sirven** | Cada búsqueda lleva cuenta de las ofertas buenas y 👍 que trajo. Las mejores se ejecutan más seguido y las demás se siguen probando de vez en cuando. |
 
 También detecta **rebajas de precio** y no avisa de precios **sospechosamente bajos**
 (más de 60% bajo el precio justo, casi siempre son falsos).
+
+## Agregar búsquedas
+
+En **Ajustes → Búsquedas** presiona **+ Agregar búsqueda** y llena:
+
+- **Qué buscar**: lo mismo que escribirías en Marketplace (`iphone 13`, `ps5`, `laptop`, `refrigerador`…).
+- **Tipo**: *Auto* u *Otro producto*.
+- **Precio mín. / máx. (Bs)**: el mínimo es importante para descartar precios falsos
+  (Bs 1) y accesorios (fundas, cargadores). Por ejemplo, para `iphone 13` pon un mínimo de Bs 1.500.
+
+Mientras más específica sea la búsqueda, mejor el precio justo: `iphone 13` funciona
+mejor que `celular`. En el panel puedes filtrar las ofertas por búsqueda.
 
 ## Configurar la ciudad
 

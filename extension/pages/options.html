@@ -28,8 +28,14 @@
 
     <section>
       <h2>🔎 Búsquedas</h2>
-      <p class="help">Escribe un texto (p. ej. «toyota») o deja el texto vacío para recorrer la categoría
-        Vehículos. El sistema aprende cuáles traen mejores ofertas y las repite más seguido.</p>
+      <p class="help">Busca lo que quieras: celulares, laptops, consolas, muebles, autos… Escribe qué buscar
+        (p. ej. «iphone 13», «ps5», «refrigerador») y elige el tipo:</p>
+      <ul class="help" style="margin:4px 0 10px">
+        <li><b>Auto</b>: el precio justo se calcula por marca, modelo y año. Si dejas «Qué buscar» vacío, recorre la categoría Vehículos.</li>
+        <li><b>Otro producto</b>: el precio justo se calcula comparando con anuncios de título parecido.</li>
+      </ul>
+      <p class="help">Pon un precio mínimo para descartar anuncios con precio falso (p. ej. Bs 1) y accesorios
+        (fundas, cargadores…). El sistema aprende qué búsquedas traen mejores ofertas y las repite más seguido.</p>
       <div class="searches" id="searches"></div>
       <button type="button" id="addSearch">+ Agregar búsqueda</button>
       <div class="row">
@@ -47,8 +53,8 @@
       <div class="row">
         <div><label for="bobPerUsd">Bs por 1 USD</label><input type="number" id="bobPerUsd" step="0.01"></div>
         <div><label for="minSamples">Comparables mínimos para precio justo</label><input type="number" id="minSamples" min="2"></div>
-        <div><label for="minPriceUsd">Precio mínimo (USD)</label><input type="number" id="minPriceUsd"></div>
-        <div><label for="maxPriceUsd">Precio máximo (USD)</label><input type="number" id="maxPriceUsd"></div>
+        <div><label for="minPriceUsd">Autos: precio mínimo por defecto (USD)</label><input type="number" id="minPriceUsd"></div>
+        <div><label for="maxPriceUsd">Autos: precio máximo por defecto (USD)</label><input type="number" id="maxPriceUsd"></div>
       </div>
     </section>
 
