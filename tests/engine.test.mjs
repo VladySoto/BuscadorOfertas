@@ -265,3 +265,143 @@ test("búsqueda de producto: ingesta, límites en Bs, precio justo y avisos", ()
   rescore(state, cfg);
   assert.equal(state.listings["9"].fairPrice, null);
 });
+
+// --- grupos de compra-venta ---------------------------------------------------
+import {
+  cleanPostLines, isWantedAd, matchesSearch, normalizeGroup, parsePost, parsePostPrice,
+} from "../extension/src/groups.js";
+import { chooseGroups, ingestPosts, recordGroupRun } from "../extension/src/engine.js";
+
+test("precio dentro del texto de una publicación", () => {
+  const cases = [
+    ["Vendo iPhone 13 128gb a 3500bs", 3500, "BOB"],
+    ["Precio: 3.500 Bs. negociable", 3500, "BOB"],
+    ["Toyota Rav4 2014, $us 15.500", 15500, "USD"],
+    ["vendo mi auto en 12.000 dólares", 12000, "USD"],
+    ["Laptop i7 16 GB RAM, 1.200 bolivianos", 1200, "BOB"],
+    ["PS5 con 2 controles precio 3800", 3800, "BOB"],
+  ];
+  for (const [t, a, c] of cases) {
+    const p = parsePostPrice(t);
+    assert.deepEqual([p.amount, p.currency], [a, c], t);
+  }
+  assert.equal(parsePostPrice("iPhone 13 128GB batería 90% cel 77712345").amount, null);
+  // Autos sin moneda: en Bolivia se entiende $us.
+  assert.equal(parsePostPrice("Suzuki Vitara 2012 precio 9500", "USD").currency, "USD");
+});
+
+test("detecta publicaciones de compra (busco/compro)", () => {
+  assert.ok(isWantedAd("Busco iPhone 13 en buen estado"));
+  assert.ok(isWantedAd("COMPRO autos al contado"));
+  assert.ok(!isWantedAd("Vendo iPhone 13"));
+});
+
+test("coincidencia con la búsqueda", () => {
+  assert.ok(matchesSearch("Vendo IPHONE 13 de 128 GB", { query: "iphone 13" }));
+  assert.ok(!matchesSearch("Vendo iPhone 12", { query: "iphone 13" }));
+  assert.ok(!matchesSearch("iphone 130", { query: "iphone 13" }));
+  assert.ok(matchesSearch("Remato laptops HP", { query: "laptop" }));
+  assert.ok(matchesSearch("Vagoneta 4x4 Toyota", { query: "4x4" }));
+  assert.ok(!matchesSearch("cualquier cosa", { category: "vehicles" }));
+});
+
+test("enlace de grupo", () => {
+  assert.equal(normalizeGroup("https://www.facebook.com/groups/1234567890/?ref=share"), "1234567890");
+  assert.equal(normalizeGroup("https://web.facebook.com/groups/compraventalapaz"), "compraventalapaz");
+  assert.equal(normalizeGroup("https://www.facebook.com/groups/feed/"), null);
+  assert.equal(normalizeGroup("hola mundo"), null);
+});
+
+const GROUP = { slug: "123", name: "Compra Venta La Paz" };
+const postText = (author, body) =>
+  `${author}\nCompra Venta La Paz\n3 h\n·\n${body}\nMe gusta\nComentar\nCompartir\n12\n3 comentarios`;
+
+test("interpreta una publicación de grupo", () => {
+  const lines = cleanPostLines(postText("Juan Pérez", "Vendo iPhone 13 128GB\nBatería 89%, sin detalles\nPrecio 3.200 Bs"), "Juan Pérez", GROUP.name);
+  assert.deepEqual(lines, ["Vendo iPhone 13 128GB", "Batería 89%, sin detalles", "Precio 3.200 Bs"]);
+  const it = parsePost({
+    postId: "987", href: "https://www.facebook.com/groups/123/posts/987/", author: "Juan Pérez",
+    text: postText("Juan Pérez", "Vendo iPhone 13 128GB\nBatería 89%, sin detalles\nPrecio 3.200 Bs"),
+  }, { kind: "otro", bob: 6.96, group: GROUP });
+  assert.equal(it.id, "g:987");
+  assert.equal(it.title, "Vendo iPhone 13 128GB");
+  assert.equal(it.price, 3200);
+  assert.equal(it.source, "grupo");
+  assert.equal(it.group, "Compra Venta La Paz");
+  // Publicación "en venta" que enlaza a Marketplace: mismo id que en Marketplace.
+  const sale = parsePost({ itemId: "555", author: "Ana", text: "Ana\nPS5 Slim\nBs3.800\nEl Alto" }, { group: GROUP });
+  assert.equal(sale.id, "555");
+  assert.equal(sale.title, "PS5 Slim");
+  // Sin id: un id estable a partir del texto.
+  const a = parsePost({ text: "X\nVendo bici Bs500" }, { group: GROUP });
+  const b = parsePost({ text: "X\nVendo bici Bs500" }, { group: GROUP });
+  assert.equal(a.id, b.id);
+});
+
+test("grupos: ingesta, búsquedas, descartes, precio justo y votos", () => {
+  const cfg = withDefaults({
+    searches: [
+      { name: "iphone 13", kind: "otro", query: "iphone 13", minPriceUsd: 1000 / 6.96 },
+      { name: "iphone", kind: "otro", query: "iphone", minPriceUsd: 500 / 6.96 },
+      { name: "autos", kind: "auto", category: "vehicles" },
+    ],
+    groups: [{ slug: "123", name: "Compra Venta La Paz" }, { slug: "456", name: "Otro", enabled: false }],
+  });
+  const state = emptyState();
+  const posts = [];
+  for (let i = 0; i < 8; i++) {
+    posts.push({ postId: String(100 + i), author: `P${i}`,
+      text: postText(`P${i}`, `Vendo iPhone 13 128GB\nPrecio ${3400 + i * 40} Bs`) });
+  }
+  posts.push({ postId: "200", author: "Ganga", text: postText("Ganga", "Remato iPhone 13 128 GB urgente\n2.500bs") });
+  posts.push({ postId: "201", author: "B", text: postText("B", "Busco iPhone 13, pago hasta 3000 Bs") });
+  posts.push({ postId: "202", author: "C", text: postText("C", "iPhone 13 128GB precio por interno") });
+  posts.push({ postId: "203", author: "D", text: postText("D", "Funda iPhone 13 Bs 40") });
+  posts.push({ postId: "204", author: "E", text: postText("E", "Vendo iPhone 11 64GB Bs 1.700") });
+  posts.push({ postId: "205", author: "F", text: postText("F", "Vendo refrigerador Bs 2.000") });
+
+  const res = ingestPosts(state, GROUP, posts, cfg);
+  assert.equal(res.posts, 14);
+  assert.ok(state.listings["g:200"], "ganga guardada");
+  assert.ok(!state.listings["g:201"], "busco descartado");
+  assert.ok(!state.listings["g:202"], "sin precio descartado");
+  assert.ok(!state.listings["g:203"], "funda bajo el mínimo");
+  assert.equal(state.listings["g:204"].search, "iphone"); // no es iphone 13
+  assert.equal(state.listings["g:100"].search, "iphone 13"); // la búsqueda más específica
+  assert.ok(!state.listings["g:205"]);
+  assert.equal(res.seen, 10);
+
+  rescore(state, cfg);
+  recordGroupRun(state, GROUP, res, cfg);
+  const deal = state.listings["g:200"];
+  assert.equal(deal.fairLevel, "similares");
+  assert.ok(deal.discount > 0.2, `descuento ${deal.discount}`);
+  assert.ok(pendingAlerts(state, cfg).some((r) => r.id === "g:200"));
+  assert.ok(state.groupStats["123"].good >= 1);
+  assert.match(formatListing(deal, 6.96), /Grupo: Compra Venta La Paz/);
+
+  applyVote(state, "g:200", 1, cfg);
+  applyVote(state, "g:204", -1, cfg);
+  assert.equal(state.groupStats["123"].bad, 1);
+  // El grupo deshabilitado nunca se elige.
+  for (let i = 0; i < 20; i++) assert.deepEqual(chooseGroups(cfg, state.groupStats).map((g) => g.slug), ["123"]);
+});
+
+test("líneas de solo símbolos no tapan un 'busco'", () => {
+  const it = parsePost({ author: "Maria", text: "Maria\n·\n•\nBusco iPhone 13 hasta 3000 Bs" }, { group: GROUP });
+  assert.ok(isWantedAd(it.description));
+});
+
+test("una publicación larga de grupo se compara bien", () => {
+  const rows = [...Array(8)].map((_, i) => ({ id: String(i), title: "Vendo iPhone 13 128GB", priceUsd: 480 + i * 5 }));
+  rows.push({ id: "x", title: "URGENTE remato iPhone 13 128 GB por viaje, todo funciona perfecto, solo efectivo y entrega en El Alto.", priceUsd: 350 });
+  const m = new SimilarityModel({ minSamples: 5 }).fit(rows);
+  const p = m.predict(rows[rows.length - 1]);
+  assert.equal(p.level, "similares");
+  close(p.fair, 497, 0.05);
+});
+
+test("título corto para publicaciones largas", () => {
+  const it = parsePost({ author: "J", text: "J\nURGENTE remato iPhone 13 128 GB por viaje, todo funciona perfecto, solo efectivo.\n2.450 bs" }, { group: GROUP });
+  assert.equal(it.title, "URGENTE remato iPhone 13 128 GB por viaje");
+});

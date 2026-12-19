@@ -1,16 +1,38 @@
 {
   "manifest_version": 3,
-  "name": "Buscador de Ofertas — Marketplace",
-  "version": "1.1.0",
-  "description": "Busca autos y cualquier producto en Facebook Marketplace (La Paz / El Alto), aprende el precio justo y aprende de tus votos.",
-  "permissions": ["storage", "unlimitedStorage", "alarms", "tabs", "scripting", "notifications"],
-  "host_permissions": ["https://www.facebook.com/*", "https://api.telegram.org/*"],
-  "background": { "service_worker": "src/background.js", "type": "module" },
+  "name": "Buscador de Ofertas — Facebook",
+  "version": "1.2.0",
+  "description": "Busca autos y cualquier producto en Facebook Marketplace y grupos de compra-venta (La Paz / El Alto), aprende el precio justo y de tus votos.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "tabs",
+    "scripting",
+    "notifications",
+    "background"
+  ],
+  "host_permissions": [
+    "https://www.facebook.com/*",
+    "https://api.telegram.org/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
   "action": {
     "default_popup": "pages/popup.html",
     "default_title": "Buscador de Ofertas",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "options_page": "pages/options.html",
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

@@ -20,6 +20,11 @@ export function formatListing(r, bob = 6.96) {
   const det = [r.year, r.mileageKm ? `${r.mileageKm.toLocaleString("en-US")} km` : null, esc(r.location)]
     .filter(Boolean);
   if (det.length) lines.push("📍 " + det.join(" · "));
+  if (r.source === "grupo") {
+    lines.push(`👥 Grupo: ${esc(r.group)}${r.author ? ` · ${esc(r.author)}` : ""}`);
+    const extra = (r.description || "").split("\n").slice(1).join(" ").trim();
+    if (extra) lines.push(`<i>${esc(extra.slice(0, 220))}${extra.length > 220 ? "…" : ""}</i>`);
+  }
   if (r.interest != null) lines.push(`🧠 Te gustaría: ${Math.round(r.interest * 100)}%`);
   lines.push(`⭐ Puntaje: ${Math.round((r.score || 0) * 100)}/100`);
   lines.push(r.url);

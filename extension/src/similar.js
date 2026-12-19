@@ -13,6 +13,11 @@ const FILLER = new Set([
   "negociable", "barato", "barata", "excelente", "impecable", "buen", "buena", "estado", "como",
   "lindo", "linda", "bs", "usd", "us", "solo", "super", "full", "liquido", "liquidacion", "todo",
   "incluye", "mas", "muy", "the", "and", "for", "with",
+  // relleno típico de publicaciones en grupos
+  "urgente", "viaje", "funciona", "perfecto", "perfectamente", "efectivo", "entrega", "entregas",
+  "envio", "envios", "delivery", "zona", "interesados", "interesado", "inbox", "info",
+  "whatsapp", "wsp", "cel", "llamar", "escribir", "detalles", "garantia", "nada", "todo", "esta",
+  "estan", "tiene", "trae", "mi", "mis", "su", "sus", "es", "que", "por", "pero", "ya", "hoy",
 ]);
 
 export function keywords(title) {
@@ -40,7 +45,11 @@ export class SimilarityModel {
     const df = new Map();
     for (const d of this.docs) for (const t of d.kw) df.set(t, (df.get(t) || 0) + 1);
     const n = this.docs.length;
-    this.idf = new Map([...df].map(([t, c]) => [t, Math.log((n + 1) / (c + 1)) + 1]));
+    // Palabras que aparecen en un solo anuncio no sirven para comparar
+    // ("urgente remato por viaje…"): se ignoran.
+    this.idf = new Map([...df].filter(([, c]) => c >= 2)
+      .map(([t, c]) => [t, Math.log((n + 1) / (c + 1)) + 1]));
+    for (const d of this.docs) d.kw = d.kw.filter((t) => this.idf.has(t));
     this.index = new Map();
     for (const d of this.docs) {
       d.norm = Math.sqrt(d.kw.reduce((s, t) => s + this.idf.get(t) ** 2, 0)) || 1;

@@ -1,9 +1,10 @@
 // Service worker: programa las búsquedas, abre Marketplace, guarda, valora y avisa.
 
 import {
-  applyVote, buildUrl, chooseSearches, emptyState, ingest, pendingAlerts, prune,
-  recordSearchRun, rescore, retrain, withDefaults,
+  applyVote, buildUrl, chooseGroups, chooseSearches, emptyState, ingest, ingestPosts, pendingAlerts,
+  prune, recordGroupRun, recordSearchRun, rescore, retrain, withDefaults,
 } from "./engine.js";
+import { extractGroupPosts, extractMyGroups, groupFeedUrl } from "./groups.js";
 import { Telegram } from "./telegram.js";
 
 const CYCLE_ALARM = "cycle";
@@ -57,9 +58,7 @@ async function ensureAlarms() {
 chrome.runtime.onInstalled.addListener(async (details) => {
   const { config } = await chrome.storage.local.get("config");
   if (!config) await chrome.storage.local.set({ config: withDefaults({}) });
-  await // Si el service worker se reinició a mitad de un ciclo, el ciclo ya no corre.
-setStatus({ running: false, current: null });
-ensureAlarms();
+  await ensureAlarms();
   if (details.reason === "install") chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(ensureAlarms);
@@ -111,7 +110,8 @@ class Browser {
     this.tabId = null;
   }
 
-  async open(url) {
+  // Abre una página y ejecuta `func` dentro de ella.
+  async run(url, func, args) {
     if (this.tabId == null) {
       const win = await chrome.windows.create({
         url, focused: false, state: this.cfg.visibleWindow ? "normal" : "minimized",
@@ -125,10 +125,18 @@ class Browser {
     await sleep(1000);
     await waitForLoad(this.tabId);
     await sleep(2000);
-    const [res] = await chrome.scripting.executeScript({
-      target: { tabId: this.tabId }, func: extractCards, args: [this.cfg.scrolls],
-    });
-    return res?.result || { loggedOut: false, cards: [] };
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: this.tabId }, func, args });
+    return res?.result || {};
+  }
+
+  async open(url) {
+    const r = await this.run(url, extractCards, [this.cfg.scrolls]);
+    return { loggedOut: !!r.loggedOut, cards: r.cards || [] };
+  }
+
+  async openGroup(slug) {
+    const r = await this.run(groupFeedUrl(slug), extractGroupPosts, [this.cfg.groupScrolls]);
+    return { loggedOut: !!r.loggedOut, posts: r.posts || [], groupName: r.groupName || "" };
   }
 
   async close() {
@@ -151,7 +159,11 @@ async function runCycle({ manual = false } = {}) {
   running = true;
   await setStatus({ running: true, lastStart: Date.now(), lastError: null });
   const browser = new Browser(cfg);
-  let summary = { searches: 0, found: 0, changed: 0, sent: 0 };
+  let summary = { searches: 0, groups: 0, found: 0, changed: 0, sent: 0 };
+  const loggedOutError = async () => {
+    await setStatus({ loggedIn: false });
+    return new Error("No has iniciado sesión en Facebook. Abre facebook.com e inicia sesión.");
+  };
   try {
     const { state = emptyState() } = await chrome.storage.local.get("state");
     const searches = chooseSearches(cfg, state.searchStats || {});
@@ -160,10 +172,7 @@ async function runCycle({ manual = false } = {}) {
       for (const city of cfg.citySlugs) {
         await setStatus({ current: `${search.name} (${city})` });
         const { loggedOut, cards } = await browser.open(buildUrl(search, city, cfg));
-        if (loggedOut) {
-          await setStatus({ loggedIn: false });
-          throw new Error("No has iniciado sesión en Facebook. Abre facebook.com e inicia sesión.");
-        }
+        if (loggedOut) throw await loggedOutError();
         await setStatus({ loggedIn: true });
         const res = await withState((st, c) => ingest(st, search, cards, c));
         perSearch.push([search.name, res]);
@@ -173,9 +182,32 @@ async function runCycle({ manual = false } = {}) {
       }
       summary.searches++;
     }
+
+    // Grupos de compra-venta: una visita por grupo sirve para todas las búsquedas.
+    const perGroup = [];
+    for (const group of chooseGroups(cfg, state.groupStats || {})) {
+      await setStatus({ current: `grupo ${group.name || group.slug}` });
+      const { loggedOut, posts, groupName } = await browser.openGroup(group.slug);
+      if (loggedOut) throw await loggedOutError();
+      if (groupName && (!group.name || group.name === group.slug)) {
+        group.name = groupName; // se agregó por enlace: guardar su nombre real
+        const { config } = await chrome.storage.local.get("config");
+        const g = (config?.groups || []).find((x) => x.slug === group.slug);
+        if (g) { g.name = groupName; await chrome.storage.local.set({ config }); }
+      }
+      await setStatus({ loggedIn: true });
+      const res = await withState((st, c) => ingestPosts(st, group, posts, c));
+      perGroup.push([group, res]);
+      summary.groups++;
+      summary.found += res.seen;
+      summary.changed += res.changed.length;
+      await sleep(rand(cfg.delaySeconds) * 1000);
+    }
+
     const alerts = await withState((st, c) => {
       rescore(st, c);
       for (const [name, res] of perSearch) recordSearchRun(st, name, res.seen, res.changed, c);
+      for (const [group, res] of perGroup) recordGroupRun(st, group, res, c);
       prune(st, c);
       return pendingAlerts(st, c);
     });
@@ -208,7 +240,7 @@ async function notify(alerts, cfg) {
       chrome.notifications.create(`deal:${r.id}`, {
         type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"),
         title: `${r.title} — ${r.priceRaw}`,
-        message: [d, r.location].filter(Boolean).join(" · "),
+        message: [d, r.location, r.source === "grupo" ? `Grupo: ${r.group}` : null].filter(Boolean).join(" · "),
         contextMessage: `Puntaje ${Math.round((r.score || 0) * 100)}/100`,
         buttons: [{ title: "👍 Me interesa" }, { title: "👎 No me interesa" }],
         requireInteraction: false,
@@ -302,6 +334,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (!tg) return { ok: false, error: "Falta el token o el chat id." };
         try { await tg.sendText("✅ Buscador de Ofertas conectado."); return { ok: true }; }
         catch (e) { return { ok: false, error: String(e.message || e) }; }
+      }
+      case "listGroups": {
+        const browser = new Browser({ ...(await getConfig()), visibleWindow: false });
+        try {
+          const r = await browser.run("https://www.facebook.com/groups/joins/?nav_source=tab", extractMyGroups, [6]);
+          if (r.loggedOut) return { ok: false, error: "Inicia sesión en Facebook primero." };
+          return { ok: true, groups: r.groups || [] };
+        } catch (e) {
+          return { ok: false, error: String(e.message || e) };
+        } finally {
+          await browser.close();
+        }
       }
       case "resetData":
         await withState((st) => { Object.assign(st, emptyState()); });

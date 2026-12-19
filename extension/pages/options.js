@@ -1,4 +1,5 @@
 import { withDefaults } from "../src/engine.js";
+import { normalizeGroup } from "../src/groups.js";
 import { h, send } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,26 @@ function searchHeader() {
     h("span", {}, "Precio mín. (Bs)"), h("span", {}, "Precio máx. (Bs)"), h("span", {}));
 }
 
+function groupRow(g) {
+  const row = h("div", { class: "g", "data-slug": g.slug, "data-name": g.name || g.slug },
+    h("label", { class: "check", style: "margin:0" },
+      h("input", { type: "checkbox", checked: g.enabled !== false, "data-k": "enabled" }),
+      h("span", {}, g.name || g.slug)),
+    h("span", { class: "muted" }, g.slug),
+    h("button", { type: "button", title: "Quitar", onclick: () => row.remove() }, "✕"));
+  return row;
+}
+
+function currentSlugs() {
+  return new Set([...document.querySelectorAll("#groups .g")].map((r) => r.dataset.slug));
+}
+
+function addGroup(g) {
+  if (!g.slug || currentSlugs().has(g.slug)) return false;
+  $("groups").append(groupRow(g));
+  return true;
+}
+
 async function load() {
   cfg = withDefaults((await chrome.storage.local.get("config")).config);
   $("citySlugs").value = cfg.citySlugs.join(", ");
@@ -35,6 +56,10 @@ async function load() {
   $("accept").value = cfg.accept.join(", ");
   $("searches").replaceChildren(searchHeader(), ...cfg.searches.map(searchRow));
   $("searchesPerCycle").value = cfg.searchesPerCycle;
+  $("groups").replaceChildren(...cfg.groups.map(groupRow));
+  $("groupsPerCycle").value = cfg.groupsPerCycle;
+  $("groupScrolls").value = cfg.groupScrolls;
+  $("skipWantedAds").checked = cfg.skipWantedAds;
   $("cycleMin").value = cfg.cycleMinutes[0];
   $("cycleMax").value = cfg.cycleMinutes[1];
   $("visibleWindow").checked = cfg.visibleWindow;
@@ -76,6 +101,12 @@ function read() {
     accept: list($("accept").value),
     searches: searches.length ? searches : cfg.searches,
     searchesPerCycle: Math.max(1, num("searchesPerCycle", 3)),
+    groups: [...document.querySelectorAll("#groups .g")].map((r) => ({
+      slug: r.dataset.slug, name: r.dataset.name, enabled: r.querySelector("[data-k=enabled]").checked,
+    })),
+    groupsPerCycle: Math.max(0, num("groupsPerCycle", 3)),
+    groupScrolls: Math.min(15, Math.max(1, num("groupScrolls", 4))),
+    skipWantedAds: $("skipWantedAds").checked,
     cycleMinutes: [lo, hi],
     visibleWindow: $("visibleWindow").checked,
     paused: $("paused").checked,
@@ -107,6 +138,31 @@ $("addSearch").addEventListener("click", () => {
   const row = searchRow();
   $("searches").append(row);
   row.querySelector("[data-k=query]").focus();
+});
+
+$("addGroup").addEventListener("click", () => {
+  const slug = normalizeGroup($("groupUrl").value);
+  if (!slug) return ($("groupsMsg").textContent = "Ese enlace no parece de un grupo de Facebook.");
+  $("groupsMsg").textContent = addGroup({ slug, name: slug, enabled: true }) ? "Agregado. No olvides Guardar." : "Ya estaba en la lista.";
+  $("groupUrl").value = "";
+});
+
+$("fetchGroups").addEventListener("click", async () => {
+  $("fetchGroups").disabled = true;
+  $("groupsMsg").textContent = "Leyendo tus grupos en Facebook (tarda unos segundos)…";
+  const res = await send({ type: "listGroups" });
+  $("fetchGroups").disabled = false;
+  if (!res.ok) return ($("groupsMsg").textContent = "❌ " + res.error);
+  const have = currentSlugs();
+  const list = res.groups.filter((g) => !have.has(g.slug));
+  $("groupsMsg").textContent = res.groups.length
+    ? `Encontré ${res.groups.length} grupos. Agrega los de compra-venta:`
+    : "No encontré grupos. Pega el enlace del grupo arriba.";
+  $("myGroups").replaceChildren(...list.map((g) => {
+    const b = h("button", { type: "button", onclick: () => { addGroup({ ...g, enabled: true }); b.remove(); } },
+      `+ ${g.name}`);
+    return b;
+  }));
 });
 
 $("detectChat").addEventListener("click", async () => {

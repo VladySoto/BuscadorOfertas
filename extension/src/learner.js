@@ -6,6 +6,8 @@ import { normalize, STOPWORDS } from "./parser.js";
 export function features(r) {
   const f = { bias: 1 };
   if (r.search) f[`búsqueda=${r.search}`] = 1;
+  f[`fuente=${r.source === "grupo" ? "grupo" : "marketplace"}`] = 1;
+  if (r.group) f[`grupo=${r.group}`] = 1;
   if (r.brand) {
     f[`marca=${r.brand}`] = 1;
     if (r.model) f[`modelo=${r.brand} ${r.model}`] = 1;

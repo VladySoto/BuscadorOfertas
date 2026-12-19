@@ -1,7 +1,8 @@
 # 🚗 Buscador de Ofertas — extensión de Chrome
 
 Extensión de Chrome que busca **autos o cualquier producto** (celulares, laptops,
-consolas, muebles…) en **Facebook Marketplace (La Paz / El Alto)** cada cierto tiempo, **aprende cuánto vale cada auto** y **aprende qué te gusta con
+consolas, muebles…) en **Facebook Marketplace y en grupos de compra-venta (La Paz / El Alto)**
+cada cierto tiempo, **aprende cuánto vale cada auto** y **aprende qué te gusta con
 tus votos 👍 / 👎**. Avisa con notificaciones en la computadora y, si quieres, por
 Telegram.
 
@@ -44,6 +45,32 @@ navegando tú. No hay que instalar Python ni usar la terminal.
 También detecta **rebajas de precio** y no avisa de precios **sospechosamente bajos**
 (más de 60% bajo el precio justo, casi siempre son falsos).
 
+## Grupos de compra-venta
+
+En **Ajustes → Grupos de compra-venta**:
+
+1. Presiona **Traer mis grupos de Facebook** y toca los grupos de compra-venta que quieres vigilar
+   (tienes que ser miembro), o pega el enlace de un grupo y presiona **Agregar**.
+2. Guarda.
+
+En cada ciclo la extensión abre los grupos (los que dan mejores resultados más seguido), lee las
+publicaciones más recientes y se queda con las que **coinciden con tus búsquedas** y **dicen un
+precio** («3.500 Bs», «$us 8.500», «precio 3500»…). Ignora los «busco / compro / necesito» y los
+comentarios. Las publicaciones de grupos se comparan con las de Marketplace para el precio justo, y en
+el panel puedes filtrar «Solo grupos».
+
+## Sin que tengas que estar pendiente
+
+- Las ofertas te llegan solas: **notificación en la computadora** y, si configuras Telegram, **al celular**,
+  con botones 👍 / 👎 para seguir enseñándole.
+- La extensión sigue trabajando aunque **cierres las ventanas de Chrome**: queda en segundo plano (ícono
+  junto al reloj en Windows). Para que funcione:
+  - En Chrome: **Configuración → Sistema → «Seguir ejecutando aplicaciones en segundo plano cuando se
+    cierre Google Chrome»** activado.
+  - La computadora debe estar **encendida y sin suspenderse**. En Windows: Configuración → Sistema →
+    Inicio/apagado → Suspender: «Nunca» (al menos cuando está enchufada).
+  - Tu sesión de Facebook debe seguir abierta. Si se cierra, te llega un aviso.
+
 ## Agregar búsquedas
 
 En **Ajustes → Búsquedas** presiona **+ Agregar búsqueda** y llena:
@@ -73,7 +100,9 @@ Los botones 👍 / 👎 de Telegram también enseñan al sistema (mientras Chrom
 
 ## Avisos importantes
 
-- Solo busca **mientras Chrome está abierto** en tu computadora.
+- Solo busca **mientras la computadora está encendida** (con Chrome abierto o en segundo plano).
+- En los grupos solo se ven las publicaciones que Facebook te muestra como miembro; las que no dicen
+  precio («precio por interno») no se pueden comparar y se omiten.
 - Facebook no permite el acceso automatizado en sus términos. La extensión usa
   pausas al azar y pocas búsquedas por ciclo; no bajes de 15 minutos entre ciclos.
 - Si Facebook cambia el diseño de la página, quizá haya que ajustar
@@ -92,6 +121,8 @@ extension/
   src/pricing.js      modelo de precio justo
   src/learner.js      aprendizaje de tus votos
   src/telegram.js     avisos y votos por Telegram
+  src/groups.js       publicaciones de grupos: precio en el texto, coincidencias, descartes
+  src/similar.js      precio justo por anuncios parecidos
   pages/              panel, ajustes y popup
 tests/                pruebas: npm test  (Node 18+)
 python/               versión anterior en Python (scraper con Playwright + panel Flask)

@@ -6,6 +6,7 @@ import { locationAccepted, parseCard } from "./parser.js";
 import { discount, PriceModel } from "./pricing.js";
 import { combinedScore, Learner } from "./learner.js";
 import { SimilarityModel } from "./similar.js";
+import { isWantedAd, matchesSearch, parsePost } from "./groups.js";
 
 export const DEFAULT_CONFIG = {
   // Segmento de ciudad en la URL de Marketplace (facebook.com/marketplace/<ciudad>/).
@@ -27,6 +28,11 @@ export const DEFAULT_CONFIG = {
     { name: "4x4", kind: "auto", query: "4x4" },
   ],
   searchesPerCycle: 3,
+  // Grupos de compra-venta: [{ slug, name, enabled }]
+  groups: [],
+  groupsPerCycle: 3,
+  groupScrolls: 4,
+  skipWantedAds: true, // ignorar "busco / compro / necesito"
   cycleMinutes: [20, 40],
   scrolls: 5,
   delaySeconds: [5, 12],
@@ -50,7 +56,7 @@ export function withDefaults(cfg) {
 }
 
 export function emptyState() {
-  return { listings: {}, searchStats: {}, learner: {} };
+  return { listings: {}, searchStats: {}, groupStats: {}, learner: {} };
 }
 
 export const searchKind = (search) => (search && search.kind) || "auto";
@@ -102,12 +108,11 @@ export function betaSample(a, b, rand = Math.random) {
   return x / (x + y);
 }
 
-// Prioriza búsquedas que trajeron ofertas buenas o 👍, sin dejar de probar las demás.
-export function chooseSearches(cfg, searchStats, rand = Math.random) {
-  const k = Math.min(cfg.searchesPerCycle || cfg.searches.length, cfg.searches.length);
-  return cfg.searches
+// Elige k opciones priorizando las que trajeron ofertas buenas o 👍, sin dejar de probar las demás.
+function thompsonPick(options, keyOf, stats, k, rand) {
+  return options
     .map((s) => {
-      const st = searchStats[s.name] || {};
+      const st = stats[keyOf(s)] || {};
       const good = st.good || 0, bad = st.bad || 0;
       const dull = Math.max(0, (st.new || 0) - good) * 0.1;
       return [betaSample(good + 1, bad + dull + 1, rand), s];
@@ -115,6 +120,18 @@ export function chooseSearches(cfg, searchStats, rand = Math.random) {
     .sort((a, b) => b[0] - a[0])
     .slice(0, k)
     .map(([, s]) => s);
+}
+
+export function chooseSearches(cfg, searchStats, rand = Math.random) {
+  // Las búsquedas de categoría (sin texto) solo sirven en Marketplace.
+  const k = Math.min(cfg.searchesPerCycle || cfg.searches.length, cfg.searches.length);
+  return thompsonPick(cfg.searches, (s) => s.name, searchStats || {}, k, rand);
+}
+
+export function chooseGroups(cfg, groupStats, rand = Math.random) {
+  const groups = (cfg.groups || []).filter((g) => g.enabled !== false);
+  const k = Math.min(cfg.groupsPerCycle ?? groups.length, groups.length);
+  return thompsonPick(groups, (g) => g.slug, groupStats || {}, k, rand);
 }
 
 // --- recolección ----------------------------------------------------------
@@ -133,32 +150,75 @@ export function ingest(state, search, cards, cfg, now = Date.now()) {
     if (item.priceUsd < lo || item.priceUsd > hi) continue;
     if (kind !== "auto") Object.assign(item, { mileageKm: null, brand: null, model: null });
     seen++;
-    const old = state.listings[item.id];
-    if (!old) {
-      state.listings[item.id] = {
-        ...item, kind, search: searchName, firstSeen: now, lastSeen: now, timesSeen: 1,
-        priceHistory: [[now, item.priceUsd]], prevPriceUsd: null,
-        notified: false, vote: null, seenByUser: false,
-      };
-      changed.push(item.id);
-      continue;
-    }
-    const diff = item.priceUsd - old.priceUsd;
-    Object.assign(old, {
-      title: item.title, priceRaw: item.priceRaw, price: item.price, currency: item.currency,
-      image: item.image || old.image, lastSeen: now, timesSeen: (old.timesSeen || 1) + 1,
-    });
-    if (Math.abs(diff) > 1) {
-      old.prevPriceUsd = old.priceUsd;
-      old.priceUsd = item.priceUsd;
-      old.priceHistory = [...(old.priceHistory || []), [now, item.priceUsd]].slice(-20);
-      if (diff < 0) {
-        old.notified = false; // rebaja: volver a avisar
-        changed.push(item.id);
-      }
-    }
+    if (upsert(state, { source: "marketplace", ...item }, kind, searchName, now)) changed.push(item.id);
   }
   return { seen, changed };
+}
+
+// Guarda o actualiza un anuncio. Devuelve true si es nuevo o bajó de precio.
+function upsert(state, item, kind, searchName, now) {
+  const old = state.listings[item.id];
+  if (!old) {
+    state.listings[item.id] = {
+      ...item, kind, search: searchName, firstSeen: now, lastSeen: now, timesSeen: 1,
+      priceHistory: [[now, item.priceUsd]], prevPriceUsd: null,
+      notified: false, vote: null, seenByUser: false,
+    };
+    return true;
+  }
+  const diff = item.priceUsd - old.priceUsd;
+  Object.assign(old, {
+    title: item.title || old.title, priceRaw: item.priceRaw, price: item.price, currency: item.currency,
+    image: item.image || old.image, lastSeen: now, timesSeen: (old.timesSeen || 1) + 1,
+    location: item.location || old.location, description: old.description || item.description,
+    group: old.group || item.group, groupSlug: old.groupSlug || item.groupSlug,
+  });
+  if (Math.abs(diff) > 1) {
+    old.prevPriceUsd = old.priceUsd;
+    old.priceUsd = item.priceUsd;
+    old.priceHistory = [...(old.priceHistory || []), [now, item.priceUsd]].slice(-20);
+    if (diff < 0) {
+      old.notified = false; // rebaja: volver a avisar
+      return true;
+    }
+  }
+  return false;
+}
+
+// Publicaciones de un grupo: cada una se asigna a la búsqueda más específica
+// cuyas palabras aparezcan en el texto. Devuelve { posts, seen, changed }.
+export function ingestPosts(state, group, posts, cfg, now = Date.now()) {
+  const searches = cfg.searches.filter((s) => s.query)
+    .sort((a, b) => b.query.length - a.query.length);
+  let seen = 0;
+  const changed = [];
+  for (const post of posts) {
+    const search = searches.find((s) => matchesSearch(post.text, s));
+    if (!search) continue;
+    const kind = searchKind(search);
+    const item = parsePost(post, { kind, bob: cfg.bobPerUsd, group });
+    if (!item || item.priceUsd == null) continue; // sin precio no se puede comparar
+    if (cfg.skipWantedAds && isWantedAd(item.description)) continue;
+    const { lo, hi } = priceBounds(search, cfg);
+    if (item.priceUsd < lo || item.priceUsd > hi) continue;
+    seen++;
+    if (upsert(state, item, kind, search.name, now)) changed.push(item.id);
+  }
+  return { posts: posts.length, seen, changed };
+}
+
+export function recordGroupRun(state, group, res, cfg, now = Date.now()) {
+  const st = ((state.groupStats ||= {})[group.slug] ||= { runs: 0, posts: 0, seen: 0, new: 0, good: 0, bad: 0 });
+  st.name = group.name;
+  st.runs++;
+  st.posts += res.posts;
+  st.seen += res.seen;
+  st.new += res.changed.length;
+  st.good += res.changed.filter((id) => {
+    const r = state.listings[id];
+    return r && !r.suspicious && (r.score || 0) >= cfg.minScore;
+  }).length;
+  st.lastRun = now;
 }
 
 export function recordSearchRun(state, name, seen, changedIds, cfg, now = Date.now()) {
@@ -228,9 +288,15 @@ export function applyVote(state, id, vote, cfg, now = Date.now()) {
   r.seenByUser = true;
   // Acreditar/descontar a la búsqueda que encontró el anuncio.
   const st = (state.searchStats[r.search] ||= { runs: 0, seen: 0, new: 0, good: 0, bad: 0 });
+  const gst = r.groupSlug
+    ? ((state.groupStats ||= {})[r.groupSlug] ||= { runs: 0, posts: 0, seen: 0, new: 0, good: 0, bad: 0 })
+    : null;
   for (const [v, sign] of [[prev, -1], [r.vote, 1]]) {
-    if (v === 1) st.good = Math.max(0, st.good + sign);
-    if (v === -1) st.bad = Math.max(0, st.bad + sign);
+    for (const x of [st, gst]) {
+      if (!x) continue;
+      if (v === 1) x.good = Math.max(0, x.good + sign);
+      if (v === -1) x.bad = Math.max(0, x.bad + sign);
+    }
   }
   retrain(state, cfg, now);
   return true;

@@ -83,6 +83,11 @@ function card(r, cfg) {
           h("b", { class: r.discount >= 0 ? "good" : "bad" }, pct(r.discount)))
         : h("div", { class: "muted" }, "Sin referencia de precio aún"),
       r.suspicious ? h("div", { class: "bad", style: "font-size:13px" }, "⚠️ Precio sospechosamente bajo") : null,
+      r.source === "grupo"
+        ? [h("div", { class: "source" }, `👥 ${r.group}${r.author ? " · " + r.author : ""}`),
+          r.description && r.description.split("\n").length > 1
+            ? h("div", { class: "desc" }, r.description.split("\n").slice(1).join(" ")) : null]
+        : h("div", { class: "source" }, "🛒 Marketplace"),
       h("div", { class: "muted" },
         [r.year, r.mileageKm ? `${r.mileageKm.toLocaleString("en-US")} km` : null, r.location]
           .filter(Boolean).join(" · ")),
@@ -96,21 +101,28 @@ function card(r, cfg) {
 }
 
 let searchFilter = new URLSearchParams(location.search).get("busqueda") || "";
+let sourceFilter = "";
 
 function searchPicker(state) {
   const names = [...new Set(Object.values(state.listings).map((r) => r.search).filter(Boolean))].sort();
-  if (names.length < 2) return null;
+  if (names.length < 2 && !Object.values(state.listings).some((r) => r.source === "grupo")) return null;
   const sel = h("select", {
     onchange: (e) => { searchFilter = e.target.value; window.scrollTo(0, 0); render(); },
   }, h("option", { value: "" }, "Todas las búsquedas"), names.map((n) => h("option", { value: n }, n)));
   sel.value = names.includes(searchFilter) ? searchFilter : "";
-  return h("div", { class: "toolbar" }, "Mostrar: ", sel);
+  const src = h("select", {
+    onchange: (e) => { sourceFilter = e.target.value; window.scrollTo(0, 0); render(); },
+  }, h("option", { value: "" }, "Marketplace y grupos"), h("option", { value: "marketplace" }, "Solo Marketplace"),
+  h("option", { value: "grupo" }, "Solo grupos"));
+  src.value = sourceFilter;
+  return h("div", { class: "toolbar" }, "Mostrar: ", sel, " ", src);
 }
 
 function renderList(state, cfg) {
   const v = VIEWS[view];
   const rows = Object.values(state.listings)
     .filter((r) => !searchFilter || r.search === searchFilter)
+    .filter((r) => !sourceFilter || (r.source === "grupo" ? "grupo" : "marketplace") === sourceFilter)
     .filter(v.filter).sort(v.sort).slice(0, 150);
   const picker = searchPicker(state);
   if (!rows.length) return h("div", {}, picker, h("div", { class: "empty" }, v.empty));
@@ -159,6 +171,11 @@ function renderLearned(state, cfg) {
         money(median(prices)), money(Math.min(...prices)), money(Math.max(...prices))];
     });
 
+  const groupRows = Object.entries(state.groupStats || {})
+    .sort((a, b) => (b[1].good || 0) - (a[1].good || 0))
+    .map(([slug, g]) => [g.name || slug, g.runs || 0, g.posts || 0, g.seen || 0, g.new || 0,
+      h("span", { class: "good" }, String(g.good || 0)), h("span", { class: "bad" }, String(g.bad || 0)),
+      ago(g.lastRun)]);
   const bySearch = new Map();
   for (const r of Object.values(state.listings)) {
     if (r.suspicious || !r.priceUsd || !r.search) continue;
@@ -179,6 +196,8 @@ function renderLearned(state, cfg) {
     h("h3", {}, "Búsquedas (las que dan mejores resultados se ejecutan más seguido)"),
     stats.length ? table(["Búsqueda", "Ejecuciones", "Vistos", "Nuevos", "Buenos / 👍", "👎", "Última"], stats)
       : h("p", { class: "muted" }, "Aún no se ejecutó ninguna búsqueda."),
+    groupRows.length ? [h("h3", {}, "Grupos (los que dan mejores resultados se revisan más seguido)"),
+      table(["Grupo", "Visitas", "Publicaciones leídas", "Coincidieron", "Nuevos", "Buenos / 👍", "👎", "Última"], groupRows)] : null,
     h("h3", {}, "Precios por búsqueda (USD)"),
     searchPrices.length ? table(["Búsqueda", "Anuncios", "Mediana", "Mín", "Máx"], searchPrices)
       : h("p", { class: "muted" }, "Aún no hay anuncios."),
